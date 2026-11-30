@@ -1,0 +1,50 @@
+[
+  {
+    "title": "Portfolio scorecard",
+    "concept": "JOIN, USING, ORDER BY",
+    "explanation": "Combines the performance metrics with the tail-risk metrics. Both tables are keyed on portfolio_id, so one JOIN gives a single scorecard per portfolio.",
+    "sql": "SELECT p.portfolio_id, ROUND(p.Annualized_Return, 4) AS ann_return, ROUND(p.Annualized_Volatility, 4) AS ann_vol, ROUND(p.Sharpe_Ratio, 3) AS sharpe, ROUND(p.Maximum_Drawdown, 4) AS max_drawdown, ROUND(t.historical_var_95, 4) AS var_95, ROUND(t.expected_shortfall_95, 4) AS es_95 FROM fact_portfolio_performance p JOIN fact_tail_risk t USING (portfolio_id) ORDER BY sharpe DESC;"
+  },
+  {
+    "title": "Weights of the alternative portfolio",
+    "concept": "Filtering, ORDER BY",
+    "explanation": "Reads the long-format weights table. Each row is one (portfolio, asset) pair, so filtering by portfolio returns that portfolio's allocation.",
+    "sql": "SELECT asset_id, weight FROM fact_portfolio_weights WHERE portfolio_id = 'Max_40' ORDER BY weight DESC;"
+  },
+  {
+    "title": "Where the risk comes from",
+    "concept": "Multi-column JOIN, derived column",
+    "explanation": "Joins risk contribution to weights on two keys (portfolio_id and asset_id). Comparing the two shows whether an asset takes more risk than its weight suggests. GOOG has a 40% weight but about 41% of the risk.",
+    "sql": "SELECT r.asset_id, w.weight, ROUND(r.risk_contribution_pct, 2) AS risk_share_pct, ROUND(r.risk_contribution_pct / 100 - w.weight, 4) AS risk_minus_weight FROM fact_risk_contribution r JOIN fact_portfolio_weights w USING (portfolio_id, asset_id) ORDER BY risk_share_pct DESC;"
+  },
+  {
+    "title": "Monthly returns of the alternative portfolio",
+    "concept": "GROUP BY, aggregation, log returns",
+    "explanation": "Daily returns are compounded within each month using logs: exp(sum(ln(1 + r))) - 1. The log form turns a product into a sum, which is what GROUP BY can aggregate.",
+    "sql": "SELECT strftime(trade_date, '%Y-%m') AS month, ROUND(EXP(SUM(LN(1 + daily_return))) - 1, 4) AS monthly_return FROM fact_portfolio_daily WHERE portfolio_id = 'Max_40' GROUP BY month ORDER BY month;"
+  },
+  {
+    "title": "Growth of 1 and drawdown over time",
+    "concept": "CTE, window functions (SUM OVER, MAX OVER)",
+    "explanation": "The first CTE builds cumulative wealth with a running sum. The outer query compares each day's wealth with the running peak, which gives the drawdown. Both window functions are partitioned by portfolio.",
+    "sql": "WITH wealth AS (SELECT portfolio_id, trade_date, EXP(SUM(LN(1 + daily_return)) OVER (PARTITION BY portfolio_id ORDER BY trade_date)) AS value FROM fact_portfolio_daily) SELECT portfolio_id, trade_date, ROUND(value, 4) AS wealth, ROUND(value / MAX(value) OVER (PARTITION BY portfolio_id ORDER BY trade_date) - 1, 4) AS drawdown FROM wealth ORDER BY portfolio_id, trade_date;"
+  },
+  {
+    "title": "Model check: weighted asset returns equal portfolio returns",
+    "concept": "CTE, JOIN, aggregation as a test",
+    "explanation": "Recomputes each day's portfolio return from the asset returns and the weights, then compares it with the stored portfolio return. max_gap should be effectively zero (around 1e-16, which is floating-point rounding). This confirms the views join on the right keys and the weights are applied correctly.",
+    "sql": "WITH recomputed AS (SELECT r.trade_date, SUM(r.daily_return * w.weight) AS value FROM fact_asset_returns r JOIN fact_portfolio_weights w USING (asset_id) WHERE w.portfolio_id = 'Max_40' GROUP BY r.trade_date) SELECT COUNT(*) AS days, MAX(ABS(c.value - p.daily_return)) AS max_gap FROM recomputed c JOIN fact_portfolio_daily p ON p.trade_date = c.trade_date AND p.portfolio_id = 'Max_40';"
+  },
+  {
+    "title": "Price return by asset",
+    "concept": "FIRST / LAST aggregates, GROUP BY",
+    "explanation": "For each asset, takes the first and last closing price in date order and computes the change between them. The price history covers the full period before the test window.",
+    "sql": "SELECT asset_id, ROUND(LAST(close_price ORDER BY trade_date) / FIRST(close_price ORDER BY trade_date) - 1, 4) AS price_return FROM fact_asset_prices GROUP BY asset_id ORDER BY price_return DESC;"
+  },
+  {
+    "title": "Which assets drove the active return",
+    "concept": "Filtering on the wide table, ORDER BY",
+    "explanation": "Shows each asset's contribution to the alternative portfolio's active return over the test window (alternative minus equal-weight). Positive values helped the alternative; negative values hurt it.",
+    "sql": "SELECT label AS asset, ROUND(Active_Weight, 4) AS active_weight, ROUND(Active_Contribution, 5) AS active_contribution FROM performance_attribution ORDER BY active_contribution DESC;"
+  }
+]

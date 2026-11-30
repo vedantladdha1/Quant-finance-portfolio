@@ -3,49 +3,109 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Project 02 — SQL Dashboard</title>
+<title>Portfolio Risk &amp; Performance — SQL Dashboard</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<header>
-  <h1>Project 02 · Portfolio Risk &amp; Performance</h1>
-  <p class="sub">Equal-weight benchmark vs. Max-40 alternative · out-of-sample test period. Unrestricted SQL over the project's CSVs (DuckDB).</p>
+
+<header class="hero">
+  <div>
+    <p class="eyebrow">Project 02 · Portfolio risk &amp; performance</p>
+    <h1>Equal weight vs. a constrained alternative, queried with SQL</h1>
+    <p class="sub">
+      Raw CSVs are loaded into DuckDB and reshaped into a small keyed schema.
+      Every number on this page is a SQL query against that schema.
+      Out-of-sample test period: 48 trading days.
+    </p>
+  </div>
 </header>
 
-<main>
-  <aside>
-    <h2>Tables</h2>
-    <div id="tables"><p class="muted">Loading…</p></div>
-  </aside>
+<main class="page">
 
-  <section class="content">
-    <div class="editor">
-      <textarea id="sql" spellcheck="false">SELECT * FROM performance_comparison;</textarea>
-      <div class="actions">
-        <button id="run">Run query</button>
-        <span class="hint">Ctrl/Cmd + Enter to run</span>
-        <span id="status" class="muted"></span>
+  <section id="kpis" class="kpis">
+    <p class="muted">Loading scorecard…</p>
+  </section>
+
+  <section class="card">
+    <h2>1 · Data model</h2>
+    <p class="lead">
+      The source CSVs are wide: one column per asset or portfolio. Views in the
+      modelling layer turn them into a keyed schema. <code>dim_*</code> tables
+      hold the entities, and <code>fact_*</code> tables hold measurements keyed on
+      them. Time-series facts share <code>trade_date</code>. The raw tables are
+      still available in the workbench.
+    </p>
+    <div class="er-wrap">
+      <div id="er-diagram"></div>
+    </div>
+    <details class="tables-ref">
+      <summary>What each table holds</summary>
+      <table class="ref">
+        <thead><tr><th>Table</th><th>Grain (one row per)</th><th>Key</th><th>Built from</th></tr></thead>
+        <tbody>
+          <tr><td><code>dim_asset</code></td><td>asset</td><td>asset_id</td><td>price columns</td></tr>
+          <tr><td><code>dim_portfolio</code></td><td>portfolio</td><td>portfolio_id</td><td>performance table</td></tr>
+          <tr><td><code>fact_asset_prices</code></td><td>asset × day</td><td>trade_date, asset_id</td><td>processed_prices (unpivoted)</td></tr>
+          <tr><td><code>fact_asset_returns</code></td><td>asset × day</td><td>trade_date, asset_id</td><td>final_test_returns (unpivoted)</td></tr>
+          <tr><td><code>fact_portfolio_weights</code></td><td>portfolio × asset</td><td>portfolio_id, asset_id</td><td>frozen_portfolios (unpivoted)</td></tr>
+          <tr><td><code>fact_portfolio_daily</code></td><td>portfolio × day</td><td>trade_date, portfolio_id</td><td>portfolio_returns (unpivoted)</td></tr>
+          <tr><td><code>fact_portfolio_performance</code></td><td>portfolio</td><td>portfolio_id</td><td>performance_comparison</td></tr>
+          <tr><td><code>fact_tail_risk</code></td><td>portfolio</td><td>portfolio_id</td><td>tail_risk_comparison</td></tr>
+          <tr><td><code>fact_risk_contribution</code></td><td>portfolio × asset</td><td>portfolio_id, asset_id</td><td>risk_contribution</td></tr>
+          <tr><td><code>fact_active_weight</code></td><td>portfolio × asset</td><td>portfolio_id, asset_id</td><td>active_weights</td></tr>
+        </tbody>
+      </table>
+      <p class="muted small">
+        Column names are SQL-safe: <code>%</code> becomes <code>_</code>, and
+        <code>^GSPC</code> becomes <code>_GSPC</code>. The S&amp;P 500 appears as
+        <code>SP500</code> in the model.
+      </p>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>2 · Query library</h2>
+    <p class="lead">
+      Each card shows the SQL, the SQL concept it demonstrates, and what the
+      result means. Click <em>Run</em> to execute a query, or <em>Edit</em> to
+      open it in the workbench.
+    </p>
+    <div id="library" class="library"></div>
+  </section>
+
+  <section class="card">
+    <h2>3 · SQL workbench</h2>
+    <p class="lead">
+      Run any SQL against the raw tables and the model views. Ctrl/Cmd + Enter runs the query.
+      The table list on the left opens a preview of each table.
+    </p>
+    <div class="workbench">
+      <aside>
+        <h3>Tables &amp; views</h3>
+        <div id="tables"><p class="muted">Loading…</p></div>
+      </aside>
+      <div class="wb-main">
+        <textarea id="sql" spellcheck="false">SELECT * FROM performance_comparison;</textarea>
+        <div class="actions">
+          <button id="run">Run query</button>
+          <span class="hint">Ctrl/Cmd + Enter</span>
+          <span id="status" class="muted"></span>
+        </div>
+        <div class="results">
+          <div id="result-meta" class="muted"></div>
+          <div class="table-wrap"><table id="result"></table></div>
+        </div>
       </div>
     </div>
-
-    <div class="samples">
-      <span class="muted">Examples:</span>
-      <button class="sample" data-sql="SELECT * FROM performance_comparison;">Performance comparison</button>
-      <button class="sample" data-sql="SELECT * FROM tail_risk_comparison;">Tail risk (VaR / ES)</button>
-      <button class="sample" data-sql="SELECT label AS asset, Weight, Risk_Contribution__ AS risk_contribution_pct FROM risk_contribution ORDER BY risk_contribution_pct DESC;">Risk contribution</button>
-      <button class="sample" data-sql="SELECT label AS asset, Benchmark_Weight, Alternative_Weight, Active_Weight FROM active_weights;">Active weights</button>
-      <button class="sample" data-sql="SELECT strftime(CAST(Date AS DATE), '%Y-%m') AS month, EXP(SUM(LN(1 + Active_Return))) - 1 AS active_return_month FROM portfolio_returns GROUP BY 1 ORDER BY 1;">Monthly active return</button>
-      <button class="sample" data-sql="SELECT CAST(Date AS DATE) AS date, Equal_Weight, Max_40, Active_Return FROM portfolio_returns ORDER BY date;">Daily portfolio returns</button>
-      <button class="sample" data-sql="SELECT Date, _GSPC FROM processed_prices ORDER BY Date;">S&amp;P 500 prices</button>
-    </div>
-
-    <div class="results">
-      <div id="result-meta" class="muted"></div>
-      <div class="table-wrap"><table id="result"></table></div>
-    </div>
   </section>
+
+  <footer class="muted small">
+    Built with FastAPI and DuckDB. The query endpoint runs any SQL and has no
+    authentication, so keep this server on 127.0.0.1.
+  </footer>
 </main>
 
+<script src="/static/vendor/mermaid.min.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

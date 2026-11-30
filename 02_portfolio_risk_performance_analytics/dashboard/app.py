@@ -14,6 +14,7 @@ authentication and read-only enforcement.
 """
 
 import os
+import threading
 from contextlib import asynccontextmanager
 
 import duckdb
@@ -25,6 +26,10 @@ from pydantic import BaseModel
 from db import build_database, list_tables
 
 STATE: dict = {}
+
+# A DuckDB connection is not safe to use from several threads at once, and the
+# page sends several requests in parallel. Every database call goes through this lock.
+DB_LOCK = threading.Lock()
 
 
 @asynccontextmanager
@@ -54,7 +59,8 @@ def index():
 
 @app.get("/api/tables")
 def tables():
-    return list_tables(STATE["con"], STATE["sources"])
+    with DB_LOCK:
+        return list_tables(STATE["con"], STATE["sources"])
 
 
 @app.post("/api/query")
@@ -64,11 +70,12 @@ def query(req: QueryRequest):
     if not sql:
         raise HTTPException(status_code=400, detail="Empty query.")
     try:
-        cur = con.execute(sql)
-        if cur.description is None:
-            return {"columns": [], "rows": [], "row_count": 0, "truncated": False}
-        columns = [d[0] for d in cur.description]
-        fetched = cur.fetchmany(req.max_rows + 1)
+        with DB_LOCK:
+            cur = con.execute(sql)
+            if cur.description is None:
+                return {"columns": [], "rows": [], "row_count": 0, "truncated": False}
+            columns = [d[0] for d in cur.description]
+            fetched = cur.fetchmany(req.max_rows + 1)
     except duckdb.Error as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     truncated = len(fetched) > req.max_rows

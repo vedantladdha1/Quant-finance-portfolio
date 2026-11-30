@@ -588,15 +588,19 @@ def evaluate_portfolio(
     )
 
 
-    if annualized_volatility != 0:
+    # Standard Sharpe ratio: mean excess daily return / daily std,
+    # annualised by sqrt(TRADING_DAYS). Matches Project 01's definition.
+    daily_std = portfolio_returns.std()
+
+    if daily_std != 0 and not pd.isna(daily_std):
 
         sharpe = (
 
-            annualized_return
+            portfolio_returns.mean()
             -
-            RISK_FREE_RATE
+            RISK_FREE_RATE / TRADING_DAYS
 
-        ) / annualized_volatility
+        ) / daily_std * np.sqrt(TRADING_DAYS)
 
     else:
 

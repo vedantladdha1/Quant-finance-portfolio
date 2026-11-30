@@ -4,16 +4,36 @@ A small web dashboard for the Project 02 portfolio risk and performance analysis
 It loads every input and output CSV for Project 02 into an in-memory DuckDB database
 and lets you run any SQL query against them in the browser.
 
-## Setup
+## Run in VS Code
 
-Run these commands from this `dashboard/` folder:
+1. Open the repository root (`quant-finance-portfolio`) in VS Code.
+2. Select a Python 3.10+ interpreter (Ctrl/Cmd + Shift + P → *Python: Select Interpreter*).
+3. Install the dependencies once, in the VS Code terminal:
+   ```bash
+   pip install -r 02_portfolio_risk_performance_analytics/dashboard/requirements.txt
+   ```
+4. Press **F5** and choose **Project 02 SQL dashboard**. The dashboard opens at
+   <http://127.0.0.1:8000>.
+   Choose **Project 02 SQL dashboard (auto-reload)** to restart the server
+   automatically when you edit the Python code.
+
+The launch configurations live in `.vscode/launch.json` at the repository root.
+
+## Run from a terminal
+
+From this `dashboard/` folder:
 
 ```bash
 pip install -r requirements.txt
-uvicorn app:app --host 127.0.0.1 --port 8000
+python run_dashboard.py              # http://127.0.0.1:8000
+python run_dashboard.py --reload     # restart on code changes
+python run_dashboard.py --port 8100  # use a different port
 ```
 
-Then open <http://127.0.0.1:8000>.
+The dashboard reads the Project 02 CSVs. If `../outputs/` is missing, run
+`../portfolio_risk_performance.py` first.
+
+If you edit the CSVs or the analysis script, restart the server to reload the data.
 
 The dashboard reads the CSVs in `../data/` and `../outputs/`. If you change those
 files, restart the server to reload them. Run `../portfolio_risk_performance.py`

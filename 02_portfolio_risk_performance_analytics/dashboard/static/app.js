@@ -141,7 +141,12 @@
       return;
     }
     try {
-      window.mermaid.initialize({ startOnLoad: false, theme: "dark", securityLevel: "strict" });
+      window.mermaid.initialize({
+        startOnLoad: false,
+        theme: "dark",
+        securityLevel: "strict",
+        er: { useMaxWidth: false },
+      });
       const { svg } = await window.mermaid.render("er-diagram-svg", ER_SOURCE);
       el.innerHTML = svg;
     } catch (err) {
@@ -225,12 +230,12 @@
     const tables = await res.json();
     tablesEl.innerHTML = tables.map((t) => {
       const isView = t.source.startsWith("view");
+      const colList = t.columns.map((c) => c.name).join(", ");
       return `
-        <button class="table-item" data-table="${esc(t.table)}">
+        <button class="table-item" data-table="${esc(t.table)}" title="${esc(t.table)} — ${esc(colList)}">
           <span class="tname">${esc(t.table)}</span>
           <span class="tbadge ${isView ? "view" : "raw"}">${isView ? "view" : "raw"}</span>
-          <span class="rows">${t.rows.toLocaleString()} rows</span>
-          <span class="cols">${t.columns.map((c) => esc(c.name)).join(", ")}</span>
+          <span class="rows">${t.rows.toLocaleString()}</span>
         </button>`;
     }).join("");
   }

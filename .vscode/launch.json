@@ -1,0 +1,25 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Project 02 SQL dashboard",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/02_portfolio_risk_performance_analytics/dashboard/run_dashboard.py",
+      "args": [],
+      "cwd": "${workspaceFolder}/02_portfolio_risk_performance_analytics/dashboard",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Project 02 SQL dashboard (auto-reload)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/02_portfolio_risk_performance_analytics/dashboard/run_dashboard.py",
+      "args": ["--reload"],
+      "cwd": "${workspaceFolder}/02_portfolio_risk_performance_analytics/dashboard",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}

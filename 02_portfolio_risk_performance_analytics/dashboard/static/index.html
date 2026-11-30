@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project 02 — SQL Dashboard</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Project 02 · Portfolio Risk &amp; Performance</h1>
+  <p class="sub">Equal-weight benchmark vs. Max-40 alternative · out-of-sample test period. Unrestricted SQL over the project's CSVs (DuckDB).</p>
+</header>
+
+<main>
+  <aside>
+    <h2>Tables</h2>
+    <div id="tables"><p class="muted">Loading…</p></div>
+  </aside>
+
+  <section class="content">
+    <div class="editor">
+      <textarea id="sql" spellcheck="false">SELECT * FROM performance_comparison;</textarea>
+      <div class="actions">
+        <button id="run">Run query</button>
+        <span class="hint">Ctrl/Cmd + Enter to run</span>
+        <span id="status" class="muted"></span>
+      </div>
+    </div>
+
+    <div class="samples">
+      <span class="muted">Examples:</span>
+      <button class="sample" data-sql="SELECT * FROM performance_comparison;">Performance comparison</button>
+      <button class="sample" data-sql="SELECT * FROM tail_risk_comparison;">Tail risk (VaR / ES)</button>
+      <button class="sample" data-sql="SELECT label AS asset, Weight, Risk_Contribution__ AS risk_contribution_pct FROM risk_contribution ORDER BY risk_contribution_pct DESC;">Risk contribution</button>
+      <button class="sample" data-sql="SELECT label AS asset, Benchmark_Weight, Alternative_Weight, Active_Weight FROM active_weights;">Active weights</button>
+      <button class="sample" data-sql="SELECT strftime(CAST(Date AS DATE), '%Y-%m') AS month, EXP(SUM(LN(1 + Active_Return))) - 1 AS active_return_month FROM portfolio_returns GROUP BY 1 ORDER BY 1;">Monthly active return</button>
+      <button class="sample" data-sql="SELECT CAST(Date AS DATE) AS date, Equal_Weight, Max_40, Active_Return FROM portfolio_returns ORDER BY date;">Daily portfolio returns</button>
+      <button class="sample" data-sql="SELECT Date, _GSPC FROM processed_prices ORDER BY Date;">S&amp;P 500 prices</button>
+    </div>
+
+    <div class="results">
+      <div id="result-meta" class="muted"></div>
+      <div class="table-wrap"><table id="result"></table></div>
+    </div>
+  </section>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
